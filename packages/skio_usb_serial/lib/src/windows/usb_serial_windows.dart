@@ -401,17 +401,14 @@ void _readLoop((SendPort, int, int) args) {
         ..OffsetHigh = 0
         ..hEvent = readEvent;
       if (Win32.ReadFile(handle, buffer, _readSize, nullptr, overlapped) == 0) {
-        final error = Win32Error('ReadFile');
-        if (error.code != ERROR_IO_PENDING) {
-          port.send('$error');
-          return;
-        }
-        final woke = Win32.WaitForMultipleObjects(2, events, 0, INFINITE);
-        if (woke == WAIT_OBJECT_0 + 1) {
-          Win32.CancelIoEx(handle, overlapped);
-          // Wait for the cancel, so the buffer is free before it's released.
-          Win32.GetOverlappedResult(handle, overlapped, read, 1);
-          return;
+        if (overlapped.ref.Internal == 0x103) {
+          final woke = Win32.WaitForMultipleObjects(2, events, 0, INFINITE);
+          if (woke == WAIT_OBJECT_0 + 1) {
+            Win32.CancelIoEx(handle, overlapped);
+            // Wait for the cancel, so the buffer is free before it's released.
+            Win32.GetOverlappedResult(handle, overlapped, read, 1);
+            return;
+          }
         }
       }
       if (Win32.GetOverlappedResult(handle, overlapped, read, 0) == 0) {
